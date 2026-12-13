@@ -396,19 +396,19 @@ func TestEntry_ErrorJSONMarshaling(t *testing.T) {
 	}{
 		{"nil error marshals to null", nil, `{"name":"e","req":null,"resp":null,"err":null,"duration_ms":0}`},
 		{
-			name: "errors.New: message is lost (documents current behavior)",
+			name: "errors.New marshals to its message",
 			err:  errors.New("boom"),
-			want: `{"name":"e","req":null,"resp":null,"err":{},"duration_ms":0}`,
+			want: `{"name":"e","req":null,"resp":null,"err":"boom","duration_ms":0}`,
 		},
 		{
-			name: "fmt.Errorf wrapped error: message is lost (documents current behavior)",
+			name: "fmt.Errorf wrapped error marshals to its full message",
 			err:  fmt.Errorf("wrap: %w", errors.New("boom")),
-			want: `{"name":"e","req":null,"resp":null,"err":{},"duration_ms":0}`,
+			want: `{"name":"e","req":null,"resp":null,"err":"wrap: boom","duration_ms":0}`,
 		},
 		{
-			name: "error with exported fields: those fields happen to survive",
+			name: "error with exported fields marshals to its message",
 			err:  &exportedFieldsErr{Msg: "boom"},
-			want: `{"name":"e","req":null,"resp":null,"err":{"Msg":"boom"},"duration_ms":0}`,
+			want: `{"name":"e","req":null,"resp":null,"err":"boom","duration_ms":0}`,
 		},
 	}
 
