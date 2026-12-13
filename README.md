@@ -62,7 +62,8 @@ ctx = contextdebug.New(ctx, contextdebug.Option{EntriesLimit: 20})
   to guard every call with `Enabled`.
 - `Snapshot(ctx context.Context) []Entry` — returns a copy of all entries
   collected so far, or `nil` if debug mode isn't enabled.
-- `Entry` — `Name`, `Request`, `Response`, `Error`, `DurationMs`.
+- `Entry` — `Name`, `Request`, `Response`, `Error`, `DurationMs`, and an
+  optional `Custom map[string]any` for any extra fields you want to attach.
 - `Option{EntriesLimit int}` — caps the number of entries a store retains;
   `0` (the default) means unlimited.
 
@@ -94,6 +95,48 @@ POSTGRES_DSN="postgres://user@localhost:5432/postgres?sslmode=disable" go run .
 Example Debug Output:
 
 ![img.png](docs/dbg_output.png)
+
+## Production use
+
+`context-debug` stores whatever you pass to `Collect` — full request and
+response payloads included — and the example returns them in the HTTP
+response. That is exactly what you want while debugging, and exactly what you
+must not expose to arbitrary callers. Before enabling it outside a local or
+staging environment:
+
+- **Gate who can turn it on.** The example enables debug mode from a plain
+  `is-debug: 1` header so it is easy to try. In a real service, call `New`
+  only for authenticated, authorized callers (for example an internal role or
+  an allow-listed service identity), never from an unauthenticated header or
+  query parameter.
+- **Redact before you collect.** Strip or mask secrets and personal data
+  (tokens, passwords, card or account numbers, emails, phone numbers) from
+  `Request` and `Response` before passing them to `Collect`. The package
+  stores values as given; it does not redact for you.
+- **Keep it out of logs and caches.** The collected entries are meant for the
+  caller who asked for them. Avoid writing them to shared logs, and make sure
+  debug responses are not cached by proxies or CDNs.
+- **Bound the size.** Use `Option{EntriesLimit: N}` so a request that fans out
+  to many dependencies cannot grow its debug trail without limit.
+
+## Why not OpenTelemetry?
+
+If you already run distributed tracing, use it — OpenTelemetry spans and a
+tracing backend are the right tool for always-on, cross-service visibility.
+`context-debug` is meant for a narrower case:
+
+- **On demand, per request.** Nothing is collected unless debug mode is
+  enabled for that request, so there is no sampling to tune and no cost on
+  normal traffic.
+- **Full payloads, returned inline.** The debug trail comes back with the
+  response you are already looking at, instead of being looked up in a
+  separate tracing UI. Tracing setups usually avoid recording full payloads
+  as span attributes.
+- **No infrastructure.** No collector, exporter or backend — a context value
+  and a mutex-protected slice.
+
+The two can live side by side: tracing for the fleet, `context-debug` for the
+one request you are trying to understand right now.
 
 ## Development
 
