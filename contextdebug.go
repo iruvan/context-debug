@@ -5,6 +5,7 @@ package contextdebug
 
 import (
 	"context"
+	"encoding/json"
 	"sync"
 )
 
@@ -20,6 +21,26 @@ type Entry struct {
 	Error      error          `json:"err"`
 	DurationMs int            `json:"duration_ms"`
 	Custom     map[string]any `json:"custom,omitempty"`
+}
+
+// MarshalJSON encodes the entry with Error rendered as its Error() string
+// (or null when Error is nil). encoding/json would otherwise render most
+// errors as {} because they have no exported fields. Field names and order
+// are the same as the struct tags above.
+func (e Entry) MarshalJSON() ([]byte, error) {
+	var errStr *string
+	if e.Error != nil {
+		s := e.Error.Error()
+		errStr = &s
+	}
+	return json.Marshal(struct {
+		Name       string         `json:"name"`
+		Request    any            `json:"req"`
+		Response   any            `json:"resp"`
+		Error      *string        `json:"err"`
+		DurationMs int            `json:"duration_ms"`
+		Custom     map[string]any `json:"custom,omitempty"`
+	}{e.Name, e.Request, e.Response, errStr, e.DurationMs, e.Custom})
 }
 
 type Option struct {
