@@ -369,8 +369,8 @@ func TestEntriesLimit(t *testing.T) {
 		// s.mu, so this is a regression test for the data race that used
 		// to fire here under `go test -race` when the check ran before
 		// the lock.
-		ctx := contextdebug.New(context.Background(), contextdebug.Option{EntriesLimit: 5})
-		const n = 50
+		const limit, n = 5, 50
+		ctx := contextdebug.New(context.Background(), contextdebug.Option{EntriesLimit: limit})
 
 		var wg sync.WaitGroup
 		wg.Add(n)
@@ -382,8 +382,10 @@ func TestEntriesLimit(t *testing.T) {
 		}
 		wg.Wait()
 
-		if got := len(contextdebug.Snapshot(ctx)); got > n {
-			t.Fatalf("len(Snapshot()) = %d, want <= %d", got, n)
+		// With n > limit concurrent writers, the cap must hold exactly:
+		// fewer means entries were lost, more means the guard raced.
+		if got := len(contextdebug.Snapshot(ctx)); got != limit {
+			t.Fatalf("len(Snapshot()) = %d, want %d (EntriesLimit=%d, %d concurrent Collect calls)", got, limit, limit, n)
 		}
 	})
 }
